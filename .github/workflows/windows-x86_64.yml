@@ -396,9 +396,18 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.backend-url != '' }}
         shell: bash
         run: |
-          if [ -f ./custom-config/custom.txt ]; then
-            cp ./custom-config/custom.txt ./rustdesk/databk.txt
-            echo "Injected databk.txt"
+          CUSTOM_TXT=""
+          for CANDIDATE in ./custom-config/custom.txt ./custom-config/databk.txt; do
+            if [ -f "$CANDIDATE" ]; then
+              CUSTOM_TXT="$CANDIDATE"
+              break
+            fi
+          done
+          if [ -n "$CUSTOM_TXT" ]; then
+            cp "$CUSTOM_TXT" ./rustdesk/databk.txt
+            echo "Injected databk.txt from $CUSTOM_TXT"
+          else
+            echo "WARNING: no custom-config/custom.txt found, custom client config NOT injected"
           fi
           ASSETS_DIR="./rustdesk/data/flutter_assets/assets"
           mkdir -p "${ASSETS_DIR}"
