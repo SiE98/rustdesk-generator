@@ -124,13 +124,33 @@ jobs:
           path: generator-scripts
           sparse-checkout: .github/scripts
 
+      - name: Mask build inputs
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
+          # Read the inputs from the event payload and mask them. Masked values print
+          # as *** even when a later step echoes its fully expanded `run:` line.
+          if command -v jq >/dev/null 2>&1; then
+            BE=$(jq -r '.inputs["backend-url"] // empty' "$GITHUB_EVENT_PATH")
+            BT=$(jq -r '.inputs["build-token"] // empty' "$GITHUB_EVENT_PATH")
+          else
+            BE=$(python3 -c 'import json,os;print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"].get("backend-url",""))')
+            BT=$(python3 -c 'import json,os;print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"].get("build-token",""))')
+          fi
+          [ -n "$BE" ] && echo "::add-mask::$BE"
+          [ -n "$BT" ] && echo "::add-mask::$BT"
+          echo "build inputs masked"
+
       - name: Fetch custom client config
+        env:
+          BACKEND_URL: ${{ inputs.backend-url }}
+          BUILD_TOKEN: ${{ inputs.build-token }}
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.backend-url != '' }}
         shell: bash
         run: |
           bash generator-scripts/.github/scripts/fetch-custom-config.sh \
-            "${{ inputs.backend-url }}" \
-            "${{ inputs.build-token }}" \
+            "$BACKEND_URL" \
+            "$BUILD_TOKEN" \
             ./custom-config
 
       - name: Try restore template
@@ -430,6 +450,7 @@ jobs:
         with:
           name: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
           path: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
+          retention-days: 1
 
       # only x86_64 for arch since we can not find newest arm64 docker image to build
       # old arch image does not make sense for arch since it is "arch" which always update to date
@@ -569,10 +590,13 @@ jobs:
           clean: false
 
       - name: Upload artifacts to console
+        env:
+          BACKEND_URL: ${{ inputs.backend-url }}
+          BUILD_TOKEN: ${{ inputs.build-token }}
         if: github.event_name == 'workflow_dispatch' && inputs.backend-url != ''
         shell: bash
         run: |
           bash generator-scripts/.github/scripts/upload-artifacts.sh \
-            "${{ inputs.backend-url }}" \
-            "${{ inputs.build-token }}" \
+            "$BACKEND_URL" \
+            "$BUILD_TOKEN" \
             .
