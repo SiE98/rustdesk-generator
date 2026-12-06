@@ -243,14 +243,6 @@ jobs:
           rustup target add ${{ matrix.job.target }}
           cargo build --locked --features flutter,hwcodec --release --target aarch64-apple-ios --lib
           
-      - name: Upload liblibrustdesk.a Artifacts
-        if: env.SKIP_BUILD != 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: liblibrustdesk.a
-          path: target/aarch64-apple-ios/release/liblibrustdesk.a
-          retention-days: 1
-
       - name: Upload template to Release
         if: ${{ github.event_name == 'workflow_dispatch' && env.SKIP_BUILD != 'true' }}
         shell: bash
